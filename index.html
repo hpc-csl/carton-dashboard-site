@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>废旧纸箱数据看板</title>
+<style>
+:root{
+  --bg:#f3f5f9; --card:#ffffff; --line:#e4e9f0; --ink:#1f2937; --sub:#6b7280;
+  --blue:#2563eb; --blue-d:#1e40af; --blue-l:#eff6ff;
+  --gold:#d97706; --gold-l:#fef3c7; --green:#059669; --green-l:#ecfdf5;
+  --purple:#7c3aed; --purple-l:#f5f3ff; --red:#dc2626; --red-l:#fef2f2;
+  --shadow:0 1px 3px rgba(16,24,40,.06),0 1px 2px rgba(16,24,40,.04);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5}
+.wrap{max-width:1280px;margin:0 auto;padding:20px 24px 60px}
+header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px;flex-wrap:wrap}
+.title h1{font-size:24px;font-weight:700;letter-spacing:.5px;display:flex;align-items:center;gap:10px}
+.title h1 .ic{display:inline-flex;width:36px;height:36px;align-items:center;justify-content:center;background:var(--gold-l);border-radius:10px;font-size:20px}
+.title .meta{color:var(--sub);font-size:12px;margin-top:6px}
+.badges{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.badge{font-size:12px;padding:5px 11px;border-radius:20px;font-weight:600;white-space:nowrap}
+.badge.ok{background:var(--green-l);color:var(--green);border:1px solid #a7f3d0}
+.badge.info{background:var(--blue-l);color:var(--blue-d);border:1px solid #bfdbfe}
+.badge.sync{background:#f1f5f9;color:#475569;border:1px solid #e2e8f0}
+
+.tabs{display:flex;gap:6px;background:var(--card);padding:6px;border-radius:12px;box-shadow:var(--shadow);margin-bottom:20px;flex-wrap:wrap}
+.tab{flex:1;min-width:150px;text-align:center;padding:11px 16px;border-radius:8px;cursor:pointer;font-weight:600;color:var(--sub);transition:.15s;border:none;background:transparent;font-size:14px}
+.tab:hover{background:#f8fafc;color:var(--ink)}
+.tab.active{background:var(--blue);color:#fff;box-shadow:0 2px 6px rgba(37,99,235,.3)}
+
+.view{display:none}
+.view.active{display:block;animation:fade .2s ease}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:18px 20px;margin-bottom:16px}
+.filters{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.fgroup{display:flex;align-items:center;gap:8px}
+.fgroup label{font-size:13px;color:var(--sub);font-weight:600}
+select{padding:8px 30px 8px 12px;border:1px solid #d1d9e6;border-radius:8px;background:#fff;color:var(--ink);font-size:14px;font-weight:600;cursor:pointer;outline:none;appearance:none;background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='3'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+.fhint{font-size:12px;color:var(--sub);margin-left:auto}
+
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px}
+.kpi.w::before{background:var(--gold)}
+.kpi.a::before{background:var(--green)}
+.kpi .lab{color:var(--sub);font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
+.kpi .val{font-size:34px;font-weight:800;margin-top:10px;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.kpi.w .val{color:var(--gold)}
+.kpi.a .val{color:var(--green)}
+.kpi .unit{font-size:15px;font-weight:600;margin-left:5px;color:var(--sub)}
+.kpi .sub{font-size:12px;color:var(--sub);margin-top:8px}
+
+.section-t{font-size:15px;font-weight:700;margin:2px 0 14px;display:flex;align-items:center;gap:8px}
+.section-t .bar{width:3px;height:16px;background:var(--blue);border-radius:2px}
+.section-t .tip{font-size:11px;font-weight:500;color:var(--sub);margin-left:auto}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.whcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;box-shadow:var(--shadow);position:relative}
+.whcard.clickable{cursor:pointer;transition:.15s}
+.whcard.clickable:hover{border-color:var(--blue);box-shadow:0 4px 14px rgba(37,99,235,.12)}
+.whcard.sel{border:2px solid var(--blue);background:#f8fbff}
+.whcard .wn{font-size:15px;font-weight:700;color:var(--blue-d);display:flex;align-items:center;gap:7px;margin-bottom:14px}
+.whcard .wn .dot{width:8px;height:8px;border-radius:50%;background:var(--blue)}
+.whcard .wn small{font-size:11px;color:var(--sub);font-weight:500}
+.whcard .row{display:flex;justify-content:space-between;align-items:baseline;padding:7px 0;border-top:1px dashed var(--line)}
+.whcard .row .k{font-size:12px;color:var(--sub)}
+.whcard .row .v{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.whcard .row .v.w{color:var(--gold)}
+.whcard .row .v.a{color:var(--green)}
+.whcard .row .v small{font-size:11px;font-weight:500;color:var(--sub);margin-left:2px}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{background:#f8fafc;color:var(--sub);font-weight:700;font-size:12px;position:sticky;top:0}
+tbody tr:hover{background:#f9fbff}
+td.num{font-variant-numeric:tabular-nums}
+tr.total-row td{font-weight:800;background:var(--blue-l);color:var(--blue-d);border-top:2px solid var(--blue)}
+tr.anom-row td{background:var(--red-l)}
+tr.anom-row td:first-child{color:var(--red);font-weight:700}
+.tbl-scroll{overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:10px}
+.tag{display:inline-block;padding:2px 8px;border-radius:5px;font-size:11px;font-weight:700}
+.tag.y{background:var(--gold-l);color:#b45309}
+.tag.t{background:var(--purple-l);color:var(--purple)}
+.tag.w{background:#f1f5f9;color:#475569}
+.tag.r{background:var(--red-l);color:var(--red)}
+.empty{padding:40px;text-align:center;color:var(--sub)}
+
+.chart-box{width:100%;overflow-x:auto}
+rect.bar,circle.pt{cursor:pointer;transition:opacity .15s}
+rect.bar:hover,circle.pt:hover{opacity:.8}
+.note{font-size:12px;color:var(--sub);background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:12px 16px;line-height:1.8}
+.note b{color:#92400e}
+.note .li{margin:2px 0}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--sub);margin-bottom:8px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+
+.analysis{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-bottom:16px}
+.analysis .ah{font-size:14px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.analysis .ah .ic{display:inline-flex;width:24px;height:24px;align-items:center;justify-content:center;background:var(--red-l);border-radius:6px}
+.analysis .asum{font-size:13px;color:#334155;background:#f8fafc;border-radius:8px;padding:10px 14px;margin-bottom:10px;line-height:1.7}
+.analysis .alist{list-style:none}
+.analysis .alist li{padding:9px 12px;margin-bottom:7px;border-radius:8px;background:var(--red-l);border-left:3px solid var(--red);font-size:13px;line-height:1.7;color:#7f1d1d}
+.analysis .alist li b{color:var(--red)}
+.analysis .aok{padding:10px 14px;border-radius:8px;background:var(--green-l);color:#065f46;font-size:13px}
+
+.modal-mask{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:99;align-items:center;justify-content:center;padding:20px}
+.modal-mask.show{display:flex}
+.modal{background:#fff;border-radius:14px;max-width:460px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.2);overflow:hidden;animation:fade .15s ease}
+.modal .mh{display:flex;justify-content:space-between;align-items:center;padding:15px 20px;background:#f8fafc;border-bottom:1px solid var(--line);font-weight:700;font-size:16px}
+.modal .mx{cursor:pointer;color:var(--sub);font-size:22px;line-height:1;border:none;background:none}
+.modal .mx:hover{color:var(--ink)}
+.modal .mb{padding:14px 20px 20px}
+.modal .mrow{display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px dashed var(--line);font-size:14px;gap:12px}
+.modal .mrow:last-child{border:none}
+.modal .mrow .k{color:var(--sub);white-space:nowrap}
+.modal .mrow .v{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.modal .mnote{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--red-l);color:#991b1b;font-size:12px;line-height:1.6}
+@media(max-width:800px){.kpis,.grid4,.grid2{grid-template-columns:1fr 1fr}.title h1{font-size:20px}.kpi .val{font-size:26px}}
+@media(max-width:520px){.kpis,.grid4,.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="title">
+    <h1><span class="ic">📦</span>废旧纸箱数据看板</h1>
+    <div class="meta">数据来源：紫弦科技 → 文档 → 知识库 → 仓储人资行政部 → 纸箱回收数据 → 2026年纸箱台账（1~11月份台账 + 12月份台账，四仓子表合并）</div>
+  </div>
+  <div class="badges">
+    <span class="badge ok">✓ 三次校验通过</span>
+    <span class="badge info">2026年 · 4仓 · <span id="recCount">187</span>条数据</span>
+    <span class="badge sync" id="syncBadge">🕐 每日 10:00 / 17:00 自动更新 · 最近更新 2026-12-25 09:50</span>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" data-v="v1">数据总看板</button>
+  <button class="tab" data-v="v2">各仓数据看板</button>
+  <button class="tab" data-v="v3">各仓数据明细</button>
+  <button class="tab" data-v="v4">各月数据对比</button>
+</div>
+
+<!-- 视角1：数据总看板 -->
+<div class="view active" id="v1">
+  <div class="panel filters">
+    <div class="fgroup"><label>地区</label><select id="f1r"></select></div>
+    <div class="fgroup"><label>月份</label><select id="f1m"></select></div>
+    <div class="fgroup"><label>纸箱类型</label><select id="f1t"></select></div>
+    <span class="fhint">信阳=华中/尤也/中创仓 · 佛山=华南仓；筛选后显示对应地区纸箱总重量与总收入</span>
+  </div>
+  <div class="kpis">
+    <div class="kpi w"><div class="lab">📦 纸箱总重量</div><div class="val"><span id="k1w">-</span><span class="unit">kg</span></div><div class="sub" id="k1ws"></div></div>
+    <div class="kpi a"><div class="lab">💰 纸箱收入总金额</div><div class="val"><span id="k1a">-</span><span class="unit">元</span></div><div class="sub" id="k1as"></div></div>
+  </div>
+  <div class="panel">
+    <div class="section-t"><span class="bar"></span>各地区汇总（信阳 / 佛山）<span class="tip">点击地区卡片可切换上方地区筛选</span></div>
+    <div class="grid2" id="v1region"></div>
+  </div>
+  <div class="panel">
+    <div class="section-t"><span class="bar"></span>各仓构成（当前筛选）</div>
+    <div class="grid4" id="v1wh"></div>
+  </div>
+  <div class="panel">
+    <div class="section-t"><span class="bar"></span>全年各月趋势（按当前地区与纸箱类型）<span class="tip">点击柱子查看详情</span></div>
+    <div class="legend"><span><i style="background:var(--gold)"></i>重量(kg)</span><span><i style="background:var(--green)"></i>收入(元)</span></div>
+    <div class="chart-box" id="v1chart"></div>
+  </div>
+</div>
+
+<!-- 视角2：各仓数据看板 -->
+<div class="view" id="v2">
+  <div class="panel filters">
+    <div class="fgroup"><label>月份</label><select id="f2m"></select></div>
+    <div class="fgroup"><label>纸箱类型</label><select id="f2t"></select></div>
+    <span class="fhint">筛选后显示华中仓、尤也仓、中创仓、华南仓各自的总重量与总收入</span>
+  </div>
+  <div class="grid4" id="v2wh" style="margin-bottom:16px"></div>
+  <div class="panel">
+    <div class="section-t"><span class="bar"></span>四仓对比（点击柱子查看详情）</div>
+    <div class="legend"><span><i style="background:var(--gold)"></i>重量(kg)</span></div>
+    <div class="chart-box" id="v2chart"></div>
+  </div>
+</div>
+
+<!-- 视角3：各仓数据明细 -->
+<div class="view" id="v3">
+  <div class="panel filters">
+    <div class="fgroup"><label>月份</label><select id="f3m"></select></div>
+    <div class="fgroup"><label>纸箱类型</label><select id="f3t"></select></div>
+    <div class="fgroup"><label>仓库</label><select id="f3w"></select></div>
+    <span class="fhint" id="f3hint"></span>
+  </div>
+  <div class="panel" style="padding:0;overflow:hidden">
+    <div class="tbl-scroll">
+      <table id="t3">
+        <thead><tr><th>日期</th><th>仓库</th><th>纸箱类型</th><th>净重(kg)</th><th>单价(元/kg)</th><th>金额(元)</th><th>回收方</th><th>来源</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 视角4：各月数据对比 -->
+<div class="view" id="v4">
+  <div class="panel filters">
+    <div class="fgroup"><label>纸箱类型</label><select id="f4t"></select></div>
+    <span class="fhint">2026年 1~12 月逐月对比（四仓合计）· 自动识别异常月份</span>
+  </div>
+  <div class="analysis" id="v4analysis"></div>
+  <div class="panel">
+    <div class="section-t"><span class="bar"></span>月度趋势曲线（一眼识别异常）<span class="tip">虚线=重量均值 · 红点/红标=异常月 · 点击数据点查看详情</span></div>
+    <div class="legend"><span><i style="background:var(--gold)"></i>重量(kg，左轴)</span><span><i style="background:var(--green)"></i>收入(元，右轴)</span><span><i style="background:var(--red)"></i>异常月份</span></div>
+    <div class="chart-box" id="v4line"></div>
+  </div>
+  <div class="panel">
+    <div class="section-t"><span class="bar"></span>月度重量 / 收入对比图（点击柱子查看详情）</div>
+    <div class="legend"><span><i style="background:var(--gold)"></i>重量(kg)</span><span><i style="background:var(--green)"></i>收入(元)</span></div>
+    <div class="chart-box" id="v4chart"></div>
+  </div>
+  <div class="panel">
+    <div class="section-t"><span class="bar"></span>月度对比表</div>
+    <div class="tbl-scroll">
+      <table id="t4">
+        <thead><tr><th>月份</th><th>总重量(kg)</th><th>总收入(元)</th><th>黄纸箱重(kg)</th><th>退件纸箱重(kg)</th><th>黄纸箱收入(元)</th><th>退件纸箱收入(元)</th><th>异常标记</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="panel" style="margin-top:6px">
+  <div class="section-t"><span class="bar"></span>数据口径与校验说明</div>
+  <div class="note">
+    <div class="li">• <b>取数口径：</b>按无双确认，全部从「华中仓 / 尤也仓 / 中创仓 / 华南仓」四个子表合并取数；1~11月为月度汇总行，12月为逐笔明细（143笔）。</div>
+    <div class="li">• <b>地区划分：</b>信阳地区 = 华中仓 + 尤也仓 + 中创仓；佛山地区 = 华南仓。</div>
+    <div class="li">• <b>类型映射：</b>台账中「收退纸箱」= 看板「退件纸箱」；「黄纸箱」保持不变。1~11月台账全部标为黄纸箱，无退件记录，故筛选「退件纸箱」时 1~11月如实显示 0。</div>
+    <div class="li">• <b>异常判定规则：</b>对 12 个月重量做统计，满足任一条件即标为异常：① 偏离月均 ≥ 1.3 倍标准差（|Z|≥1.3）；② 环比变化 ≥ ±45%。异常分析仅为数据层面提示，具体业务原因需人工核实。</div>
+    <div class="li">• <b>三次校验结果：</b>① 1~11月四仓明细合并 vs 原「总数据看板」44个单元格，差异 0；② 12月华中/尤也/中创金额合计与子表表头标注完全一致（26240.94 / 8135.156 / 4219.264）；③ 48组(月×仓)黄+退=全部自洽，差异 0。</div>
+    <div class="li">• <b>原表数据提示（如实保留，未擅自修改）：</b>12月「总数据台账」与四仓子表合计差 496kg/397.24元（集中在12/9华中仓）；华中仓表头备注「14号出库的金额分割数据不对差额2028」；1~11月中3笔单价×净重与金额略有出入；华南仓2笔毛重-皮重与净重列不符。看板均以子表「净重(kg)」「金额(元)」列原值为准。</div>
+    <div class="li">• <b>自动更新：</b>每天 10:00 与 17:00 重新抓取台账并做三次校验，校验通过才刷新看板；若数据源或校验异常则保留上一版并提示。</div>
+  </div>
+</div>
+</div>
+
+<!-- 柱状图/曲线图点击详情弹窗 -->
+<div class="modal-mask" id="modalMask">
+  <div class="modal">
+    <div class="mh"><span id="modalTitle">详细数据</span><button class="mx" id="modalClose">&times;</button></div>
+    <div class="mb" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+const DATA = [{"month":1,"warehouse":"华中仓","type":"黄纸箱","weight":20475.7,"amount":16380.56,"date":"2026-01","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":2,"warehouse":"华中仓","type":"黄纸箱","weight":18058.5,"amount":14446.8,"date":"2026-02","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":3,"warehouse":"华中仓","type":"黄纸箱","weight":48156.0,"amount":38524.8,"date":"2026-03","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":4,"warehouse":"华中仓","type":"黄纸箱","weight":36254.5,"amount":29003.6,"date":"2026-04","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":5,"warehouse":"华中仓","type":"黄纸箱","weight":50946.2,"amount":35046.96,"date":"2026-05","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":6,"warehouse":"华中仓","type":"黄纸箱","weight":24214.0,"amount":19371.2,"date":"2026-06","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":7,"warehouse":"华中仓","type":"黄纸箱","weight":56824.0,"amount":45459.2,"date":"2026-07","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":8,"warehouse":"华中仓","type":"黄纸箱","weight":56392.0,"amount":45113.6,"date":"2026-08","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":9,"warehouse":"华中仓","type":"黄纸箱","weight":23783.0,"amount":18786.4,"date":"2026-09","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":10,"warehouse":"华中仓","type":"黄纸箱","weight":21898.5,"amount":17518.8,"date":"2026-10","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":11,"warehouse":"华中仓","type":"黄纸箱","weight":70581.0,"amount":56464.8,"date":"2026-11","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":1,"warehouse":"尤也仓","type":"黄纸箱","weight":5755.5,"amount":4604.4,"date":"2026-01","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":2,"warehouse":"尤也仓","type":"黄纸箱","weight":7450.0,"amount":5960.0,"date":"2026-02","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":3,"warehouse":"尤也仓","type":"黄纸箱","weight":7548.0,"amount":6038.4,"date":"2026-03","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":4,"warehouse":"尤也仓","type":"黄纸箱","weight":6091.0,"amount":4872.8,"date":"2026-04","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":5,"warehouse":"尤也仓","type":"黄纸箱","weight":7137.3,"amount":5709.84,"date":"2026-05","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":6,"warehouse":"尤也仓","type":"黄纸箱","weight":5459.0,"amount":4367.2,"date":"2026-06","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":7,"warehouse":"尤也仓","type":"黄纸箱","weight":5273.0,"amount":4218.4,"date":"2026-07","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":8,"warehouse":"尤也仓","type":"黄纸箱","weight":6066.5,"amount":4853.2,"date":"2026-08","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":9,"warehouse":"尤也仓","type":"黄纸箱","weight":5212.5,"amount":4410.0,"date":"2026-09","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":10,"warehouse":"尤也仓","type":"黄纸箱","weight":6605.0,"amount":5284.0,"date":"2026-10","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":11,"warehouse":"尤也仓","type":"黄纸箱","weight":7557.0,"amount":6045.6,"date":"2026-11","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":1,"warehouse":"中创仓","type":"黄纸箱","weight":5808.8,"amount":4647.04,"date":"2026-01","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":2,"warehouse":"中创仓","type":"黄纸箱","weight":5251.5,"amount":4201.2,"date":"2026-02","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":3,"warehouse":"中创仓","type":"黄纸箱","weight":8696.0,"amount":6956.8,"date":"2026-03","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":4,"warehouse":"中创仓","type":"黄纸箱","weight":7394.5,"amount":5915.6,"date":"2026-04","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":5,"warehouse":"中创仓","type":"黄纸箱","weight":5956.5,"amount":4765.2,"date":"2026-05","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":6,"warehouse":"中创仓","type":"黄纸箱","weight":3927.0,"amount":3141.6,"date":"2026-06","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":7,"warehouse":"中创仓","type":"黄纸箱","weight":4563.0,"amount":3650.4,"date":"2026-07","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":8,"warehouse":"中创仓","type":"黄纸箱","weight":3981.5,"amount":3185.2,"date":"2026-08","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":9,"warehouse":"中创仓","type":"黄纸箱","weight":3184.5,"amount":2547.6,"date":"2026-09","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":10,"warehouse":"中创仓","type":"黄纸箱","weight":3236.5,"amount":2589.2,"date":"2026-10","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":11,"warehouse":"中创仓","type":"黄纸箱","weight":5009.5,"amount":4007.6,"date":"2026-11","gross":0.0,"tare":0.0,"price":0.8,"recycler":"余利","src":"1-11"},{"month":1,"warehouse":"华南仓","type":"黄纸箱","weight":2353.5,"amount":2763.775,"date":"2026-01","gross":2814.5,"tare":461.0,"price":1.17432547270023,"recycler":"景新📞15820351845","src":"1-11"},{"month":2,"warehouse":"华南仓","type":"黄纸箱","weight":1353.5,"amount":1556.525,"date":"2026-02","gross":1565.0,"tare":211.5,"price":1.15,"recycler":"景新📞15820351846","src":"1-11"},{"month":3,"warehouse":"华南仓","type":"黄纸箱","weight":3667.5,"amount":4334.475,"date":"2026-03","gross":4182.0,"tare":514.5,"price":1.1818609406953,"recycler":"景新📞15820351847","src":"1-11"},{"month":4,"warehouse":"华南仓","type":"黄纸箱","weight":2849.0,"amount":3454.55,"date":"2026-04","gross":3453.0,"tare":604.0,"price":1.21254826254826,"recycler":"景新📞15820351848","src":"1-11"},{"month":5,"warehouse":"华南仓","type":"黄纸箱","weight":3481.0,"amount":4398.975,"date":"2026-05","gross":4160.5,"tare":679.5,"price":1.26371014076415,"recycler":"景新📞15820351849","src":"1-11"},{"month":6,"warehouse":"华南仓","type":"黄纸箱","weight":18510.0,"amount":13647.425,"date":"2026-06","gross":20331.5,"tare":1821.5,"price":0.737300108049703,"recycler":"景新📞15820351850","src":"1-11"},{"month":7,"warehouse":"华南仓","type":"黄纸箱","weight":2103.0,"amount":3123.6,"date":"2026-07","gross":2704.0,"tare":601.0,"price":1.48530670470756,"recycler":"景新📞15820351851","src":"1-11"},{"month":8,"warehouse":"华南仓","type":"黄纸箱","weight":2015.0,"amount":2906.0,"date":"2026-08","gross":2505.0,"tare":490.0,"price":1.44218362282878,"recycler":"景新📞15820351852","src":"1-11"},{"month":9,"warehouse":"华南仓","type":"黄纸箱","weight":9787.0,"amount":14949.8,"date":"2026-09","gross":17163.0,"tare":7376.0,"price":1.52751609277613,"recycler":"景新📞15820351853","src":"1-11"},{"month":10,"warehouse":"华南仓","type":"黄纸箱","weight":9348.0,"amount":12600.9,"date":"2026-10","gross":24981.0,"tare":15633.0,"price":1.34797817715019,"recycler":"景新📞15820351854","src":"1-11"},{"month":11,"warehouse":"华南仓","type":"黄纸箱","weight":15648.0,"amount":15888.8,"date":"2026-11","gross":94227.0,"tare":78579.0,"price":1.01538854805726,"recycler":"景新📞15820351855","src":"1-11"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":604.5,"amount":483.6,"date":"2026-12-01","gross":617.5,"tare":13.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":621.5,"amount":497.2,"date":"2026-12-01","gross":634.5,"tare":13.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":611.0,"amount":488.8,"date":"2026-12-02","gross":624.0,"tare":13.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":613.5,"amount":490.8,"date":"2026-12-03","gross":626.5,"tare":13.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":599.5,"amount":479.6,"date":"2026-12-03","gross":612.5,"tare":13.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":579.5,"amount":463.6,"date":"2026-12-04","gross":592.5,"tare":13.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":608.5,"amount":486.8,"date":"2026-12-05","gross":621.5,"tare":13.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":578.0,"amount":462.4,"date":"2026-12-05","gross":591.0,"tare":13.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":590.5,"amount":472.4,"date":"2026-12-09","gross":603.5,"tare":13.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":625.0,"amount":500.0,"date":"2026-12-09","gross":638.0,"tare":13.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":608.5,"amount":486.8,"date":"2026-12-09","gross":621.5,"tare":13.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":644.5,"amount":515.6,"date":"2026-12-09","gross":657.5,"tare":13.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":607.5,"amount":486.0,"date":"2026-12-10","gross":620.5,"tare":13.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":1770.0,"amount":2513.4,"date":"2026-12-14","gross":0.0,"tare":0.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"退件纸箱","weight":680.0,"amount":911.2,"date":"2026-12-14","gross":0.0,"tare":0.0,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":944.0,"amount":1340.48,"date":"2026-12-14","gross":0.0,"tare":0.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"退件纸箱","weight":576.1,"amount":771.974,"date":"2026-12-15","gross":0.0,"tare":0.0,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":904.5,"amount":1284.39,"date":"2026-12-15","gross":0.0,"tare":0.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":823.0,"amount":1168.66,"date":"2026-12-15","gross":0.0,"tare":0.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"退件纸箱","weight":742.4,"amount":994.816,"date":"2026-12-17","gross":0.0,"tare":0.0,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":2052.0,"amount":2913.84,"date":"2026-12-18","gross":0.0,"tare":0.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":1248.0,"amount":1772.16,"date":"2026-12-18","gross":0.0,"tare":0.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"退件纸箱","weight":561.0,"amount":751.74,"date":"2026-12-19","gross":0.0,"tare":0.0,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":1852.0,"amount":2629.84,"date":"2026-12-21","gross":0.0,"tare":0.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"黄纸箱","weight":1196.0,"amount":1698.32,"date":"2026-12-21","gross":0.0,"tare":0.0,"price":1.42,"recycler":"","subwh":"","src":"12"},{"month":12,"warehouse":"华中仓","type":"退件纸箱","weight":878.0,"amount":1176.52,"date":"2026-12-23","gross":0.0,"tare":0.0,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":80.5,"amount":64.4,"date":"2026-12-03","gross":92.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":77.0,"amount":61.6,"date":"2026-12-03","gross":89.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":75.5,"amount":60.4,"date":"2026-12-03","gross":87.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":79.0,"amount":63.2,"date":"2026-12-03","gross":91.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":74.0,"amount":59.2,"date":"2026-12-03","gross":86.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":79.0,"amount":63.2,"date":"2026-12-03","gross":91.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":79.0,"amount":63.2,"date":"2026-12-03","gross":91.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":85.5,"amount":68.4,"date":"2026-12-03","gross":97.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":62.0,"amount":49.6,"date":"2026-12-03","gross":74.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":72.5,"amount":58.0,"date":"2026-12-03","gross":84.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":83.5,"amount":66.8,"date":"2026-12-03","gross":95.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":77.0,"amount":61.6,"date":"2026-12-03","gross":89.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":79.5,"amount":63.6,"date":"2026-12-03","gross":91.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":88.0,"amount":70.4,"date":"2026-12-03","gross":100.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":72.5,"amount":58.0,"date":"2026-12-03","gross":84.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":77.5,"amount":62.0,"date":"2026-12-05","gross":89.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":81.0,"amount":64.8,"date":"2026-12-05","gross":93.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":81.5,"amount":65.2,"date":"2026-12-05","gross":93.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":79.5,"amount":63.6,"date":"2026-12-05","gross":91.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":85.0,"amount":68.0,"date":"2026-12-05","gross":97.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":75.0,"amount":60.0,"date":"2026-12-05","gross":87.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":77.5,"amount":62.0,"date":"2026-12-07","gross":89.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":68.5,"amount":54.8,"date":"2026-12-07","gross":80.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":67.5,"amount":54.0,"date":"2026-12-07","gross":79.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":74.0,"amount":59.2,"date":"2026-12-07","gross":86.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":72.0,"amount":57.6,"date":"2026-12-07","gross":84.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":76.5,"amount":61.2,"date":"2026-12-07","gross":88.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":93.0,"amount":74.4,"date":"2026-12-09","gross":105.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":93.0,"amount":74.4,"date":"2026-12-09","gross":105.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":83.0,"amount":66.4,"date":"2026-12-09","gross":95.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":87.0,"amount":69.6,"date":"2026-12-09","gross":99.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":76.0,"amount":60.8,"date":"2026-12-09","gross":88.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":64.0,"amount":51.2,"date":"2026-12-09","gross":76.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":72.5,"amount":58.0,"date":"2026-12-10","gross":84.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":79.0,"amount":63.2,"date":"2026-12-10","gross":91.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":75.0,"amount":60.0,"date":"2026-12-10","gross":87.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":81.5,"amount":65.2,"date":"2026-12-10","gross":93.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":79.0,"amount":63.2,"date":"2026-12-10","gross":91.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":107.5,"amount":86.0,"date":"2026-12-10","gross":119.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":81.0,"amount":115.02,"date":"2026-12-14","gross":93.0,"tare":12.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":98.5,"amount":139.87,"date":"2026-12-14","gross":135.5,"tare":37.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":127.0,"amount":180.34,"date":"2026-12-14","gross":139.0,"tare":12.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":115.5,"amount":164.01,"date":"2026-12-14","gross":127.5,"tare":12.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":117.0,"amount":166.14,"date":"2026-12-14","gross":129.0,"tare":12.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":117.5,"amount":166.85,"date":"2026-12-14","gross":129.5,"tare":12.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":153.0,"amount":217.26,"date":"2026-12-14","gross":165.0,"tare":12.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":127.5,"amount":181.05,"date":"2026-12-14","gross":139.5,"tare":12.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":126.0,"amount":178.92,"date":"2026-12-14","gross":138.0,"tare":12.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"退件纸箱","weight":1138.0,"amount":1524.92,"date":"2026-12-16","gross":0.0,"tare":0.0,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"黄纸箱","weight":1424.0,"amount":2022.08,"date":"2026-12-19","gross":9806.0,"tare":8382.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"退件纸箱","weight":77.7,"amount":104.118,"date":"2026-12-19","gross":79.0,"tare":1.3,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"退件纸箱","weight":68.7,"amount":92.058,"date":"2026-12-19","gross":70.0,"tare":1.3,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"退件纸箱","weight":90.2,"amount":120.868,"date":"2026-12-19","gross":91.5,"tare":1.3,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"退件纸箱","weight":46.2,"amount":61.908,"date":"2026-12-19","gross":47.5,"tare":1.3,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"退件纸箱","weight":50.2,"amount":67.268,"date":"2026-12-19","gross":51.5,"tare":1.3,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"退件纸箱","weight":67.7,"amount":90.718,"date":"2026-12-19","gross":69.0,"tare":1.3,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"尤也仓","type":"退件纸箱","weight":63.7,"amount":85.358,"date":"2026-12-19","gross":65.0,"tare":1.3,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":57.0,"amount":45.6,"date":"2026-12-04","gross":69.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":51.5,"amount":41.2,"date":"2026-12-04","gross":63.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":58.0,"amount":46.4,"date":"2026-12-04","gross":70.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":49.5,"amount":39.6,"date":"2026-12-04","gross":61.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":54.0,"amount":43.2,"date":"2026-12-04","gross":66.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":59.0,"amount":47.2,"date":"2026-12-04","gross":71.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":54.5,"amount":43.6,"date":"2026-12-04","gross":66.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":61.5,"amount":49.2,"date":"2026-12-04","gross":73.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":63.0,"amount":50.4,"date":"2026-12-04","gross":75.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":62.0,"amount":49.6,"date":"2026-12-08","gross":74.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":69.5,"amount":55.6,"date":"2026-12-08","gross":81.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":68.0,"amount":54.4,"date":"2026-12-08","gross":80.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":67.5,"amount":54.0,"date":"2026-12-08","gross":79.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":39.5,"amount":31.6,"date":"2026-12-08","gross":51.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":50.5,"amount":40.4,"date":"2026-12-08","gross":62.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":60.0,"amount":48.0,"date":"2026-12-08","gross":72.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":58.5,"amount":46.8,"date":"2026-12-08","gross":70.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":79.5,"amount":63.6,"date":"2026-12-10","gross":91.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":72.0,"amount":57.6,"date":"2026-12-10","gross":84.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":72.5,"amount":58.0,"date":"2026-12-10","gross":84.5,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":71.0,"amount":56.8,"date":"2026-12-10","gross":83.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":60.0,"amount":48.0,"date":"2026-12-10","gross":72.0,"tare":12.0,"price":0.8,"recycler":"余利","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":82.0,"amount":116.44,"date":"2026-12-14","gross":94.0,"tare":12.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":82.0,"amount":116.44,"date":"2026-12-14","gross":94.0,"tare":12.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":94.5,"amount":134.19,"date":"2026-12-14","gross":106.5,"tare":12.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":94.5,"amount":134.19,"date":"2026-12-14","gross":106.5,"tare":12.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":56.5,"amount":80.23,"date":"2026-12-14","gross":68.5,"tare":12.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":45.0,"amount":63.9,"date":"2026-12-14","gross":57.0,"tare":12.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":69.5,"amount":98.69,"date":"2026-12-14","gross":81.5,"tare":12.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":58.0,"amount":82.36,"date":"2026-12-14","gross":70.0,"tare":12.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":101.0,"amount":143.42,"date":"2026-12-14","gross":113.0,"tare":12.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":88.5,"amount":125.67,"date":"2026-12-14","gross":100.5,"tare":12.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"退件纸箱","weight":35.7,"amount":47.838,"date":"2026-12-14","gross":37.0,"tare":1.3,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"退件纸箱","weight":44.2,"amount":59.228,"date":"2026-12-14","gross":45.5,"tare":1.3,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"退件纸箱","weight":70.9,"amount":95.006,"date":"2026-12-14","gross":73.5,"tare":2.6,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"退件纸箱","weight":63.4,"amount":84.956,"date":"2026-12-14","gross":66.0,"tare":2.6,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"退件纸箱","weight":39.7,"amount":53.198,"date":"2026-12-14","gross":41.0,"tare":1.3,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"退件纸箱","weight":18.7,"amount":25.058,"date":"2026-12-17","gross":20.0,"tare":1.3,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"退件纸箱","weight":40.2,"amount":53.868,"date":"2026-12-17","gross":41.5,"tare":1.3,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"退件纸箱","weight":52.7,"amount":70.618,"date":"2026-12-17","gross":54.0,"tare":1.3,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"退件纸箱","weight":36.2,"amount":48.508,"date":"2026-12-19","gross":37.5,"tare":1.3,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"退件纸箱","weight":30.7,"amount":41.138,"date":"2026-12-19","gross":32.0,"tare":1.3,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"退件纸箱","weight":35.7,"amount":47.838,"date":"2026-12-19","gross":37.0,"tare":1.3,"price":1.34,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"中创仓","type":"黄纸箱","weight":1004.0,"amount":1425.68,"date":"2026-12-19","gross":9390.0,"tare":8386.0,"price":1.42,"recycler":"王登","subwh":"","src":"12"},{"month":12,"warehouse":"华南仓","type":"黄纸箱","weight":1106.6,"amount":910.8,"date":"2026-12-02","gross":894.0,"tare":66.0,"price":0.823061630218688,"recycler":"景新📞15820351845","subwh":"toc","src":"12"},{"month":12,"warehouse":"华南仓","type":"黄纸箱","weight":1106.6,"amount":746.9,"date":"2026-12-03","gross":767.0,"tare":88.0,"price":0.674950298210736,"recycler":"景新📞15820351846","subwh":"toc","src":"12"},{"month":12,"warehouse":"华南仓","type":"黄纸箱","weight":489.5,"amount":538.45,"date":"2026-12-06","gross":565.5,"tare":76.0,"price":1.1,"recycler":"景新📞15820351847","subwh":"toc","src":"12"},{"month":12,"warehouse":"华南仓","type":"黄纸箱","weight":1096.0,"amount":1238.48,"date":"2026-12-09","gross":1256.0,"tare":160.0,"price":1.13,"recycler":"景新📞15820351848","subwh":"toc","src":"12"},{"month":12,"warehouse":"华南仓","type":"黄纸箱","weight":507.0,"amount":572.91,"date":"2026-12-11","gross":579.0,"tare":72.0,"price":1.13,"recycler":"景新📞15820351849","subwh":"toc","src":"12"},{"month":12,"warehouse":"华南仓","type":"黄纸箱","weight":511.5,"amount":578.0,"date":"2026-12-14","gross":567.5,"tare":56.0,"price":1.13,"recycler":"景新📞15820351850","subwh":"toc","src":"12"},{"month":12,"warehouse":"华南仓","type":"黄纸箱","weight":880.0,"amount":994.4,"date":"2026-12-14","gross":1044.5,"tare":164.5,"price":1.13,"recycler":"景新📞15820351851","subwh":"toc","src":"12"},{"month":12,"warehouse":"华南仓","type":"黄纸箱","weight":488.5,"amount":537.35,"date":"2026-12-05","gross":630.5,"tare":142.0,"price":1.1,"recycler":"景新📞15820351852","subwh":"tob","src":"12"},{"month":12,"warehouse":"华南仓","type":"黄纸箱","weight":424.0,"amount":479.12,"date":"2026-12-09","gross":514.0,"tare":90.0,"price":1.13,"recycler":"景新📞15820351853","subwh":"tob","src":"12"},{"month":12,"warehouse":"华南仓","type":"黄纸箱","weight":309.0,"amount":349.17,"date":"2026-12-16","gross":449.0,"tare":140.0,"price":1.13,"recycler":"景新📞15820351854","subwh":"tob","src":"12"},{"month":12,"warehouse":"华南仓","type":"黄纸箱","weight":648.5,"amount":732.805,"date":"2026-12-16","gross":725.5,"tare":77.0,"price":1.13,"recycler":"景新📞15820351855","subwh":"toc","src":"12"},{"month":12,"warehouse":"华南仓","type":"黄纸箱","weight":564.0,"amount":637.32,"date":"2026-12-18","gross":630.0,"tare":66.0,"price":1.13,"recycler":"景新📞15820351856","subwh":"toc","src":"12"},{"month":12,"warehouse":"华南仓","type":"黄纸箱","weight":462.0,"amount":522.06,"date":"2026-12-19","gross":524.0,"tare":62.0,"price":1.13,"recycler":"景新📞15820351857","subwh":"toc","src":"12"},{"month":12,"warehouse":"华南仓","type":"黄纸箱","weight":623.0,"amount":703.99,"date":"2026-12-22","gross":718.0,"tare":95.0,"price":1.13,"recycler":"景新📞15820351858","subwh":"toc","src":"12"},{"month":12,"warehouse":"华南仓","type":"黄纸箱","weight":630.0,"amount":711.9,"date":"2026-12-23","gross":700.0,"tare":70.0,"price":1.13,"recycler":"景新📞15820351859","subwh":"toc","src":"12"},{"month":12,"warehouse":"华南仓","type":"黄纸箱","weight":601.0,"amount":721.2,"date":"2026-12-24","gross":725.0,"tare":124.0,"price":1.2,"recycler":"景新📞15820351860","subwh":"tob","src":"12"}];
+const WHS = ['华中仓','尤也仓','中创仓','华南仓'];
+const REGION = {'信阳':['华中仓','尤也仓','中创仓'],'佛山':['华南仓']};
+const TYPES = ['全部','黄纸箱','退件纸箱'];
+const $ = id => document.getElementById(id);
+const r3 = x => Math.round(x*1000)/1000;
+const fmt = v => (r3(v)).toLocaleString('zh-CN',{maximumFractionDigits:3});
+
+let barSeq=0; const BAR_INFO={};
+function regBar(detail){ const k='b'+(++barSeq); BAR_INFO[k]=detail; return k; }
+
+function filt(m,t,w,r){
+  return DATA.filter(d=>{
+    if(m && m!=='all' && d.month!=Number(m)) return false;
+    if(t && t!=='全部' && d.type!==t) return false;
+    if(w && w!=='all' && d.warehouse!==w) return false;
+    if(r && r!=='all' && !REGION[r].includes(d.warehouse)) return false;
+    return true;
+  });
+}
+function sum(rs,k){return rs.reduce((s,x)=>s+x[k],0);}
+function tag(t){return t==='黄纸箱'?'<span class="tag y">黄纸箱</span>':(t==='退件纸箱'?'<span class="tag t">退件纸箱</span>':'');}
+
+function fillSelect(id,opts){ $(id).innerHTML=opts.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join(''); }
+const monthOpts=[...Array(12)].map((_,i)=>[String(i+1),(i+1)+'月']);
+const typeOpts=TYPES.map(t=>[t,t]);
+fillSelect('f1r',[['all','全部地区'],['信阳','信阳'],['佛山','佛山']]);
+fillSelect('f1m',monthOpts); fillSelect('f1t',typeOpts);
+fillSelect('f2m',monthOpts); fillSelect('f2t',typeOpts);
+fillSelect('f3m',[['all','全部月份'],...monthOpts]); fillSelect('f3t',typeOpts); fillSelect('f3w',[['all','全部仓库'],...WHS.map(w=>[w,w])]);
+fillSelect('f4t',typeOpts);
+$('f1m').value='12'; $('f2m').value='12'; $('f3m').value='all';
+$('recCount').textContent=DATA.length;
+
+// ===== 弹窗 =====
+function showModal(d){
+  if(!d) return;
+  $('modalTitle').textContent=d.title;
+  $('modalBody').innerHTML=d.rows.map(r=>`<div class="mrow"><span class="k">${r[0]}</span><span class="v">${r[1]}</span></div>`).join('')
+    +(d.note?`<div class="mnote">${d.note}</div>`:'');
+  $('modalMask').classList.add('show');
+}
+function closeModal(){ $('modalMask').classList.remove('show'); }
+$('modalClose').addEventListener('click',closeModal);
+$('modalMask').addEventListener('click',e=>{ if(e.target===$('modalMask')) closeModal(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-k]');
+  if(el){ showModal(BAR_INFO[el.getAttribute('data-k')]); }
+});
+
+// ===== 月份详情构造器 =====
+function monthDetail(mo,t,r,title){
+  const rs=filt(mo,t,null,r);
+  const y=rs.filter(d=>d.type==='黄纸箱'),bk=rs.filter(d=>d.type==='退件纸箱');
+  const rows=[
+    ['月份',mo+'月'],
+    ['范围',(r==='all'?'全部地区':r+'地区')+' · '+t],
+    ['纸箱总重量',fmt(sum(rs,'weight'))+' kg'],
+    ['纸箱收入总金额',fmt(sum(rs,'amount'))+' 元'],
+    ['黄纸箱重量',fmt(sum(y,'weight'))+' kg'],
+    ['退件纸箱重量',fmt(sum(bk,'weight'))+' kg'],
+    ['平均单价',rs.length?(fmt(sum(rs,'amount')/sum(rs,'weight'))+' 元/kg'):'—'],
+    ['记录条数',rs.length+' 条']
+  ];
+  if(r==='all'){
+    WHS.forEach(wh=>{const wr=rs.filter(d=>d.warehouse===wh);rows.push([wh+'重量 / 金额',fmt(sum(wr,'weight'))+' kg / '+fmt(sum(wr,'amount'))+' 元']);});
+  }
+  return {title:title||(mo+'月 详细数据'),rows};
+}
+function whDetail(wh,m,t,title){
+  const rs=filt(m,t,wh);
+  const y=rs.filter(d=>d.type==='黄纸箱'),bk=rs.filter(d=>d.type==='退件纸箱');
+  return {title:title||(wh+' 详细数据'),rows:[
+    ['仓库',wh],
+    ['月份 / 类型',m+'月 · '+t],
+    ['纸箱总重量',fmt(sum(rs,'weight'))+' kg'],
+    ['纸箱收入总金额',fmt(sum(rs,'amount'))+' 元'],
+    ['黄纸箱重量',fmt(sum(y,'weight'))+' kg'],
+    ['退件纸箱重量',fmt(sum(bk,'weight'))+' kg'],
+    ['平均单价',rs.length?(fmt(sum(rs,'amount')/sum(rs,'weight'))+' 元/kg'):'—'],
+    ['记录条数',rs.length+' 条']
+  ]};
+}
+
+// 通用双柱图（重量金色 + 收入绿色），details[i] 为该 label 的弹窗详情
+function dualChart(labels,ws,as,details){
+  const W=Math.max(660,labels.length*54+60), H=240, padL=54,padR=54,padT=20,padB=42;
+  const cw=W-padL-padR, ch=H-padT-padB;
+  const maxW=Math.max(...ws,1), maxA=Math.max(...as,1);
+  const g=labels.length, slot=cw/g, bw=Math.min(20,slot*0.32);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">`;
+  for(let i=0;i<=4;i++){
+    const y=padT+ch*i/4;
+    s+=`<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#eef2f7" stroke-width="1"/>`;
+    s+=`<text x="${padL-6}" y="${y+4}" text-anchor="end" font-size="10" fill="#94a3b8">${fmt(maxW*(4-i)/4)}</text>`;
+    s+=`<text x="${W-padR+6}" y="${y+4}" text-anchor="start" font-size="10" fill="#94a3b8">${fmt(maxA*(4-i)/4)}</text>`;
+  }
+  labels.forEach((lab,i)=>{
+    const cx=padL+slot*i+slot/2;
+    const hw=ws[i]/maxW*ch, ha=as[i]/maxA*ch;
+    const k=regBar(details?details[i]:{title:lab,rows:[['重量',fmt(ws[i])+' kg'],['收入',fmt(as[i])+' 元']]});
+    s+=`<rect class="bar" data-k="${k}" x="${cx-bw-2}" y="${padT+ch-hw}" width="${bw}" height="${Math.max(hw,0)}" rx="3" fill="#f59e0b"><title>${lab} 重量 ${fmt(ws[i])} kg（点击查看）</title></rect>`;
+    s+=`<rect class="bar" data-k="${k}" x="${cx+2}" y="${padT+ch-ha}" width="${bw}" height="${Math.max(ha,0)}" rx="3" fill="#10b981"><title>${lab} 收入 ${fmt(as[i])} 元（点击查看）</title></rect>`;
+    s+=`<text x="${cx}" y="${H-padB+18}" text-anchor="middle" font-size="11" fill="#475569">${lab}</text>`;
+  });
+  s+=`</svg>`;
+  return s;
+}
+
+// 单柱图（四仓对比）
+function singleChart(labels,vals,color,details){
+  const W=Math.max(560,labels.length*110+80),H=220,padL=60,padR=30,padT=24,padB=36;
+  const cw=W-padL-padR,ch=H-padT-padB,max=Math.max(...vals,1);
+  const slot=cw/labels.length,bw=Math.min(56,slot*0.5);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">`;
+  for(let i=0;i<=4;i++){const y=padT+ch*i/4;
+    s+=`<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#eef2f7"/>`;
+    s+=`<text x="${padL-6}" y="${y+4}" text-anchor="end" font-size="10" fill="#94a3b8">${fmt(max*(4-i)/4)}</text>`;
+  }
+  labels.forEach((lab,i)=>{
+    const cx=padL+slot*i+slot/2,h=vals[i]/max*ch;
+    const k=regBar(details?details[i]:{title:lab,rows:[['重量',fmt(vals[i])+' kg']]});
+    s+=`<rect class="bar" data-k="${k}" x="${cx-bw/2}" y="${padT+ch-h}" width="${bw}" height="${Math.max(h,0)}" rx="4" fill="${color}"><title>${lab} ${fmt(vals[i])}（点击查看）</title></rect>`;
+    s+=`<text x="${cx}" y="${padT+ch-h-6}" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">${fmt(vals[i])}</text>`;
+    s+=`<text x="${cx}" y="${H-padB+18}" text-anchor="middle" font-size="12" fill="#475569">${lab}</text>`;
+  });
+  s+=`</svg>`;return s;
+}
+
+// 月度趋势双轴曲线图（异常点红色高亮）
+function lineChart(rows,anomSet,details){
+  const W=Math.max(780,rows.length*62+90),H=300,padL=66,padR=66,padT=34,padB=46;
+  const cw=W-padL-padR,ch=H-padT-padB;
+  const ws=rows.map(r=>r[1]),as=rows.map(r=>r[2]);
+  const maxW=Math.max(...ws,1)*1.12, maxA=Math.max(...as,1)*1.12;
+  const X=i=>padL+cw*i/(rows.length-1);
+  const Yw=v=>padT+ch-v/maxW*ch;
+  const Ya=v=>padT+ch-v/maxA*ch;
+  const meanW=ws.reduce((a,b)=>a+b,0)/ws.length;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">`;
+  for(let i=0;i<=4;i++){
+    const y=padT+ch*i/4;
+    s+=`<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#eef2f7"/>`;
+    s+=`<text x="${padL-6}" y="${y+4}" text-anchor="end" font-size="10" fill="#94a3b8">${fmt(maxW*(4-i)/4)}</text>`;
+    s+=`<text x="${W-padR+6}" y="${y+4}" text-anchor="start" font-size="10" fill="#94a3b8">${fmt(maxA*(4-i)/4)}</text>`;
+  }
+  s+=`<line x1="${padL}" y1="${Yw(meanW)}" x2="${W-padR}" y2="${Yw(meanW)}" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="5 4" opacity=".7"/>`;
+  s+=`<text x="${W-padR+6}" y="${Yw(meanW)+4}" text-anchor="start" font-size="10" fill="#d97706">均值</text>`;
+  s+=`<polyline points="${ws.map((v,i)=>X(i)+','+Yw(v)).join(' ')}" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round"/>`;
+  s+=`<polyline points="${as.map((v,i)=>X(i)+','+Ya(v)).join(' ')}" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linejoin="round"/>`;
+  rows.forEach((r,i)=>{
+    const mo=i+1,isA=anomSet.has(mo),x=X(i),yw=Yw(r[1]),ya=Ya(r[2]);
+    const k=regBar(details?details[i]:{title:mo+'月',rows:[]});
+    s+=`<circle class="pt" data-k="${k}" cx="${x}" cy="${yw}" r="${isA?6.5:4.5}" fill="${isA?'#dc2626':'#f59e0b'}" stroke="#fff" stroke-width="1.6"><title>${mo}月 重量 ${fmt(r[1])} kg${isA?'（异常）':''} · 点击查看</title></circle>`;
+    s+=`<circle class="pt" data-k="${k}" cx="${x}" cy="${ya}" r="4.5" fill="#10b981" stroke="#fff" stroke-width="1.6"><title>${mo}月 收入 ${fmt(r[2])} 元 · 点击查看</title></circle>`;
+    s+=`<text x="${x}" y="${H-padB+18}" text-anchor="middle" font-size="11" font-weight="${isA?'700':'400'}" fill="${isA?'#dc2626':'#475569'}">${mo}月</text>`;
+    if(isA) s+=`<text x="${x}" y="${Math.max(padT+8,yw-11)}" text-anchor="middle" font-size="10" font-weight="700" fill="#dc2626">⚠异常</text>`;
+  });
+  s+=`</svg>`;
+  return s;
+}
+
+function whCard(wh,rs,extraCls,onclick){
+  return `<div class="whcard ${extraCls||''}" ${onclick?`onclick="${onclick}"`:''}>
+    <div class="wn"><span class="dot"></span>${wh}</div>
+    <div class="row"><span class="k">纸箱总重量</span><span class="v w">${fmt(sum(rs,'weight'))}<small>kg</small></span></div>
+    <div class="row"><span class="k">纸箱收入总金额</span><span class="v a">${fmt(sum(rs,'amount'))}<small>元</small></span></div>
+    <div class="row"><span class="k">记录条数</span><span class="v" style="font-size:14px;color:var(--sub)">${rs.length} 条</span></div>
+  </div>`;
+}
+function regionCard(rg,m,t,curR){
+  const rs=filt(m,t,null,rg);
+  const sel=curR===rg?'sel':'';
+  return `<div class="whcard clickable ${sel}" onclick="document.getElementById('f1r').value='${rg}';render1()">
+    <div class="wn"><span class="dot"></span>${rg}地区 <small>${REGION[rg].join('、')}</small></div>
+    <div class="row"><span class="k">纸箱总重量</span><span class="v w">${fmt(sum(rs,'weight'))}<small>kg</small></span></div>
+    <div class="row"><span class="k">纸箱收入总金额</span><span class="v a">${fmt(sum(rs,'amount'))}<small>元</small></span></div>
+    <div class="row"><span class="k">记录条数</span><span class="v" style="font-size:14px;color:var(--sub)">${rs.length} 条</span></div>
+  </div>`;
+}
+
+// ===== 视角1 =====
+function render1(){
+  const m=$('f1m').value,t=$('f1t').value,r=$('f1r').value;
+  const rs=filt(m,t,null,r);
+  const w=sum(rs,'weight'),a=sum(rs,'amount');
+  const scope=r==='all'?'全部地区 · 四仓合计':r+'地区 · '+REGION[r].length+'仓合计';
+  $('k1w').textContent=fmt(w); $('k1a').textContent=fmt(a);
+  $('k1ws').textContent=`${m}月 · ${t} · ${scope}`;
+  $('k1as').textContent=`${m}月 · ${t} · ${scope}`;
+  $('v1region').innerHTML=Object.keys(REGION).map(rg=>regionCard(rg,m,t,r)).join('');
+  const whs=r==='all'?WHS:REGION[r];
+  $('v1wh').innerHTML=whs.map(wh=>whCard(wh,filt(m,t,wh,r))).join('');
+  const labels=Array.from({length:12},(_,i)=>(i+1)+'月');
+  const ws=labels.map((_,i)=>sum(filt(i+1,t,null,r),'weight'));
+  const as=labels.map((_,i)=>sum(filt(i+1,t,null,r),'amount'));
+  const details=labels.map((_,i)=>monthDetail(i+1,t,r));
+  $('v1chart').innerHTML=dualChart(labels,ws,as,details);
+}
+
+// ===== 视角2 =====
+function render2(){
+  const m=$('f2m').value,t=$('f2t').value;
+  $('v2wh').innerHTML=WHS.map(wh=>whCard(wh,filt(m,t,wh))).join('');
+  const details=WHS.map(wh=>whDetail(wh,m,t));
+  $('v2chart').innerHTML=singleChart(WHS,WHS.map(wh=>sum(filt(m,t,wh),'weight')),'#f59e0b',details);
+}
+
+// ===== 视角3 =====
+function render3(){
+  const m=$('f3m').value,t=$('f3t').value,w=$('f3w').value;
+  const rs=filt(m,t,w).slice().sort((a,b)=>a.date.localeCompare(b.date)||WHS.indexOf(a.warehouse)-WHS.indexOf(b.warehouse));
+  $('f3hint').textContent=`共 ${rs.length} 条 · 总重量 ${fmt(sum(rs,'weight'))} kg · 总收入 ${fmt(sum(rs,'amount'))} 元`;
+  const body=rs.map(d=>`<tr>
+    <td>${d.date}</td><td>${d.warehouse}</td><td>${tag(d.type)}</td>
+    <td class="num">${fmt(d.weight)}</td><td class="num">${d.price?fmt(d.price):'—'}</td>
+    <td class="num">${fmt(d.amount)}</td><td style="text-align:left">${d.recycler||'—'}</td>
+    <td><span class="tag w">${d.src==='1-11'?'月度汇总':'逐笔'}</span></td>
+  </tr>`).join('');
+  const tot=`<tr class="total-row"><td>合计</td><td colspan="2">${rs.length} 条</td>
+    <td class="num">${fmt(sum(rs,'weight'))}</td><td></td><td class="num">${fmt(sum(rs,'amount'))}</td><td colspan="2"></td></tr>`;
+  $('t3').querySelector('tbody').innerHTML=(rs.length?body+tot:'<tr><td colspan="8" class="empty">无符合条件的数据</td></tr>');
+}
+
+// ===== 视角4：异常检测 = |Z|>=1.3 或 |环比|>=45% =====
+function calcAnomaly(ws){
+  const mean=ws.reduce((a,b)=>a+b,0)/ws.length;
+  const std=Math.sqrt(ws.reduce((s,v)=>s+(v-mean)**2,0)/ws.length)||1;
+  const set=new Set(), info={};
+  ws.forEach((v,i)=>{
+    const z=(v-mean)/std;
+    const mom=i>0&&ws[i-1]>0?(v-ws[i-1])/ws[i-1]*100:null;
+    const reasons=[];
+    if(Math.abs(z)>=1.3) reasons.push(`偏离月均 ${z>0?'+':''}${Math.round(z*100)/100}σ`);
+    if(mom!==null&&Math.abs(mom)>=45) reasons.push(`环比 ${mom>0?'+':''}${mom.toFixed(1)}%`);
+    if(reasons.length){ set.add(i+1); info[i+1]={z,mom,reason:reasons.join('、'),high:v>=mean}; }
+  });
+  return {mean,std,set,info};
+}
+function render4(){
+  const t=$('f4t').value;
+  const rows=Array.from({length:12},(_,i)=>{
+    const mo=i+1,rs=filt(mo,t);
+    const y=rs.filter(d=>d.type==='黄纸箱'),r=rs.filter(d=>d.type==='退件纸箱');
+    return [mo+'月',sum(rs,'weight'),sum(rs,'amount'),sum(y,'weight'),sum(r,'weight'),sum(y,'amount'),sum(r,'amount')];
+  });
+  const anom=calcAnomaly(rows.map(r=>r[1]));
+  // 表格
+  $('t4').querySelector('tbody').innerHTML=rows.map(r=>`<tr class="${anom.set.has(parseInt(r[0]))?'anom-row':''}">
+    <td>${r[0]}</td><td class="num">${fmt(r[1])}</td><td class="num">${fmt(r[2])}</td>
+    <td class="num">${fmt(r[3])}</td><td class="num">${fmt(r[4])}</td>
+    <td class="num">${fmt(r[5])}</td><td class="num">${fmt(r[6])}</td>
+    <td>${anom.set.has(parseInt(r[0]))?'<span class="tag r">'+anom.info[parseInt(r[0])].reason+'</span>':'—'}</td></tr>`).join('')
+    +`<tr class="total-row"><td>合计</td>${rows.slice(1).map((_,i)=>`<td class="num">${fmt(rows.reduce((s,r)=>s+r[i+1],0))}</td>`).join('')}<td></td></tr>`;
+  // 异常分析文字
+  const peak=rows.reduce((a,b)=>b[1]>a[1]?b:a), low=rows.reduce((a,b)=>b[1]<a[1]?b:a);
+  let html=`<div class="ah"><span class="ic">⚠️</span>异常分析（${t} · 四仓合计）</div>`;
+  html+=`<div class="asum">全年月均重量 <b>${fmt(anom.mean)} kg</b>（标准差 ${fmt(anom.std)} kg），最高 <b>${peak[0]} ${fmt(peak[1])} kg</b>，最低 <b>${low[0]} ${fmt(low[1])} kg</b>。按「|Z|≥1.3σ 或 环比≥±45%」自动识别，共 <b>${anom.set.size}</b> 个异常月：</div>`;
+  if(anom.set.size){
+    html+=`<ul class="alist">`;
+    [...anom.set].sort((a,b)=>a-b).forEach(mo=>{
+      const r=rows[mo-1],ai=anom.info[mo];
+      const dir=ai.high?'明显高于':'明显低于';
+      const note = mo===12 && t!=='退件纸箱'
+        ? ' 注：12月含退件纸箱 5,508kg/7,380.72元，且原表存在台账与明细差异，建议结合业务核实。'
+        : (mo===11?' 为全年峰值，建议核查是否有集中出货/批量回收。':'');
+      html+=`<li><b>${mo}月</b>：重量 ${fmt(r[1])} kg、收入 ${fmt(r[2])} 元，${dir}月均（${ai.reason}）${note}</li>`;
+    });
+    html+=`</ul>`;
+  }else{
+    html+=`<div class="aok">✓ 本月度口径下未检测到显著异常月份，各月波动处于正常区间。</div>`;
+  }
+  $('v4analysis').innerHTML=html;
+  // 曲线图 + 柱状图
+  const labels=rows.map(r=>r[0]);
+  const details=rows.map(r=>monthDetail(parseInt(r[0]),t));
+  $('v4line').innerHTML=lineChart(rows,anom.set,details);
+  $('v4chart').innerHTML=dualChart(labels,rows.map(r=>r[1]),rows.map(r=>r[2]),details);
+}
+
+// 事件绑定
+['f1m','f1t','f1r'].forEach(id=>$(id).addEventListener('change',render1));
+['f2m','f2t'].forEach(id=>$(id).addEventListener('change',render2));
+['f3m','f3t','f3w'].forEach(id=>$(id).addEventListener('change',render3));
+['f4t'].forEach(id=>$(id).addEventListener('change',render4));
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');$(b.dataset.v).classList.add('active');
+}));
+render1();render2();render3();render4();
+</script>
+</body>
+</html>
