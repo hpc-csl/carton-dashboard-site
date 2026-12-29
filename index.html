@@ -141,7 +141,7 @@ rect.bar:hover,circle.pt:hover{opacity:.8}
   <div class="badges">
     <span class="badge ok">✓ 校验通过</span>
     <span class="badge info">2025~2026年 · 4仓 · <span id="recCount">187</span>条数据</span>
-    <span class="badge sync" id="syncBadge">🕐 每日 10:00 / 17:00 自动更新 · 最近更新 2026-12-29 11:24</span>
+    <span class="badge sync" id="syncBadge">🕐 每日 10:00 / 17:00 自动更新 · 最近更新 2026-12-29 11:40</span>
   </div>
 </header>
 
@@ -413,21 +413,57 @@ function dualChart(labels,ws,as,details,c1,c2,l1,l2,u1,u2,sameScale){
   return s;
 }
 
-// 单柱图（四仓对比）
-function singleChart(labels,vals,color,details){
-  const W=Math.max(560,labels.length*110+80),H=220,padL=60,padR=30,padT=24,padB=36;
-  const cw=W-padL-padR,ch=H-padT-padB,max=Math.max(...vals,1);
-  const slot=cw/labels.length,bw=Math.min(56,slot*0.5);
+// 单轴双年对比柱图（上年 vs 本年，柱顶标数值，点击弹窗详情；单位统一，读图清晰）
+function pairChart(labels,v1,v2,details,title,u,c1,c2,l1,l2){
+  c1=c1||'#94a3b8'; c2=c2||'#2563eb'; l1=l1||'上年'; l2=l2||'本年';
+  const n=labels.length;
+  const W=Math.max(680,n*82+90), H=262, padL=66,padR=22,padT=50,padB=42;
+  const cw=W-padL-padR, ch=H-padT-padB;
+  const max=Math.max(...v1,...v2,1)*1.16;
+  const slot=cw/n, bw=Math.min(40,slot*0.30);
   let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">`;
+  s+=`<text x="${padL}" y="20" font-size="13" font-weight="700" fill="#334155">${title}</text>`;
+  for(let i=0;i<=4;i++){
+    const y=padT+ch*i/4;
+    s+=`<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#eef2f7" stroke-width="1"/>`;
+    s+=`<text x="${padL-8}" y="${y+4}" text-anchor="end" font-size="10" fill="#94a3b8">${fmt(max*(4-i)/4)}</text>`;
+  }
+  labels.forEach((lab,i)=>{
+    const cx=padL+slot*i+slot/2;
+    const h1=v1[i]/max*ch, h2=v2[i]/max*ch;
+    const k=regBar(details?details[i]:{title:lab,rows:[[l1,fmt(v1[i])+' '+u],[l2,fmt(v2[i])+' '+u]]});
+    s+=`<rect class="bar" data-k="${k}" x="${cx-bw-2}" y="${padT+ch-h1}" width="${bw}" height="${Math.max(h1,0)}" rx="3" fill="${c1}"><title>${lab} ${l1} ${fmt(v1[i])} ${u}（点击查看）</title></rect>`;
+    s+=`<rect class="bar" data-k="${k}" x="${cx+2}" y="${padT+ch-h2}" width="${bw}" height="${Math.max(h2,0)}" rx="3" fill="${c2}"><title>${lab} ${l2} ${fmt(v2[i])} ${u}（点击查看）</title></rect>`;
+    let y1=padT+ch-h1-5, y2=padT+ch-h2-5;
+    if(v1[i]>0 && v2[i]>0 && Math.abs(y1-y2)<13){
+      const top=Math.min(y1,y2)-13;
+      if(y1<=y2) y2=top; else y1=top;
+    }
+    if(v1[i]>0) s+=`<text x="${cx-bw/2-2}" y="${y1}" text-anchor="middle" font-size="${n>8?9:10}" fill="#64748b">${fmt(v1[i])}</text>`;
+    if(v2[i]>0) s+=`<text x="${cx+2+bw/2}" y="${y2}" text-anchor="middle" font-size="${n>8?9:10}" font-weight="700" fill="${c2}">${fmt(v2[i])}</text>`;
+    s+=`<text x="${cx}" y="${H-padB+18}" text-anchor="middle" font-size="11" fill="#475569">${lab}</text>`;
+  });
+  s+=`</svg>`;
+  return s;
+}
+
+// 单柱图（年度整体对比，支持按柱指定颜色 + 标题）
+function singleChart(labels,vals,color,details,title){
+  const W=Math.max(560,labels.length*110+80),H=244,padL=66,padR=30,padT=46,padB=36;
+  const cw=W-padL-padR,ch=H-padT-padB,max=Math.max(...vals,1)*1.12;
+  const slot=cw/labels.length,bw=Math.min(64,slot*0.5);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif">`;
+  if(title) s+=`<text x="${padL}" y="20" font-size="13" font-weight="700" fill="#334155">${title}</text>`;
   for(let i=0;i<=4;i++){const y=padT+ch*i/4;
     s+=`<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#eef2f7"/>`;
     s+=`<text x="${padL-6}" y="${y+4}" text-anchor="end" font-size="10" fill="#94a3b8">${fmt(max*(4-i)/4)}</text>`;
   }
   labels.forEach((lab,i)=>{
     const cx=padL+slot*i+slot/2,h=vals[i]/max*ch;
-    const k=regBar(details?details[i]:{title:lab,rows:[['重量',fmt(vals[i])+' kg']]});
-    s+=`<rect class="bar" data-k="${k}" x="${cx-bw/2}" y="${padT+ch-h}" width="${bw}" height="${Math.max(h,0)}" rx="4" fill="${color}"><title>${lab} ${fmt(vals[i])}（点击查看）</title></rect>`;
-    s+=`<text x="${cx}" y="${padT+ch-h-6}" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">${fmt(vals[i])}</text>`;
+    const col=Array.isArray(color)?color[i]:color;
+    const k=regBar(details?details[i]:{title:lab,rows:[['数值',fmt(vals[i])]]});
+    s+=`<rect class="bar" data-k="${k}" x="${cx-bw/2}" y="${padT+ch-h}" width="${bw}" height="${Math.max(h,0)}" rx="4" fill="${col}"><title>${lab} ${fmt(vals[i])}（点击查看）</title></rect>`;
+    s+=`<text x="${cx}" y="${padT+ch-h-6}" text-anchor="middle" font-size="12" font-weight="700" fill="${col}">${fmt(vals[i])}</text>`;
     s+=`<text x="${cx}" y="${H-padB+18}" text-anchor="middle" font-size="12" fill="#475569">${lab}</text>`;
   });
   s+=`</svg>`;return s;
@@ -606,15 +642,17 @@ function renderAnnTotal(yr,t){
   const wCls=wPct===null?'yoy-na':(wPct>0.0005?'yoy-up':(wPct<-0.0005?'yoy-down':'yoy-flat'));
   const aCls=aPct===null?'yoy-na':(aPct>0.0005?'yoy-up':(aPct<-0.0005?'yoy-down':'yoy-flat'));
   let html=`<div class="asum" style="margin-bottom:14px"><b>全年总重量</b> ${yr}年 <b>${fmt(cw)} kg</b> vs ${prevYr}年 <b>${fmt(pw)} kg</b>（同比 <span class="${wCls}">${wPct===null?'—':(wPct>0?'+':'')+wPct.toFixed(1)+'%'}</span>）　|　<b>全年总收入</b> ${yr}年 <b>${fmt(ca)} 元</b> vs ${prevYr}年 <b>${fmt(pa)} 元</b>（同比 <span class="${aCls}">${aPct===null?'—':(aPct>0?'+':'')+aPct.toFixed(1)+'%'}</span>）</div>`;
-  const mDetail=(lab,cv,pv,unit)=>({title:`年度整体对比 · ${lab}`,rows:[
-    ['对比',`${yr}年 vs ${prevYr}年 · 四仓合计 · ${t}`],
-    [prevYr+'年',fmt(pv)+' '+unit],[yr+'年',fmt(cv)+' '+unit],
-    ['同比增减',pv?((cv-pv>0?'+':'')+fmt(cv-pv)+' '+unit):'—'],
-    ['同比%',pv?((cv-pv)/pv*100).toFixed(1)+'%':'—']
-  ]});
-  html+=`<div class="legend"><span><i style="background:var(--gold)"></i>总重量(kg，左轴)</span><span><i style="background:var(--green)"></i>总收入(元，右轴)</span></div>`;
-  const dTot=[mDetail(prevYr+'年',pw,pa,'kg'),mDetail(yr+'年',cw,ca,'kg')];
-  html+=`<div class="chart-box" style="margin-bottom:14px">${dualChart([prevYr+'年',yr+'年'],[pw,cw],[pa,ca],dTot)}</div>`;
+  const totDetail={title:`年度整体同比 · ${yr}年 vs ${prevYr}年`,rows:[
+    ['口径',`四仓合计 · ${t}`],
+    [prevYr+'年总重量',fmt(pw)+' kg'],[yr+'年总重量',fmt(cw)+' kg'],
+    ['重量同比',pw?((cw-pw>0?'+':'')+fmt(cw-pw)+' kg / '+((cw-pw)/pw*100).toFixed(1)+'%'):'—'],
+    [prevYr+'年总收入',fmt(pa)+' 元'],[yr+'年总收入',fmt(ca)+' 元'],
+    ['收入同比',pa?((ca-pa>0?'+':'')+fmt(ca-pa)+' 元 / '+((ca-pa)/pa*100).toFixed(1)+'%'):'—']
+  ]};
+  const dTot=[totDetail,totDetail], yrLabs=[prevYr+'年',yr+'年'];
+  html+=`<div class="legend"><span><i style="background:#94a3b8"></i>${prevYr}年重量</span><span><i style="background:var(--blue)"></i>${yr}年重量</span><span><i style="background:#a7f3d0"></i>${prevYr}年收入</span><span><i style="background:var(--green)"></i>${yr}年收入</span></div>`;
+  html+=`<div class="chart-box" style="margin-bottom:12px">${singleChart(yrLabs,[pw,cw],['#94a3b8','#2563eb'],dTot,`全年总重量对比 (kg) · ${prevYr}年 vs ${yr}年`)}</div>`;
+  html+=`<div class="chart-box" style="margin-bottom:14px">${singleChart(yrLabs,[pa,ca],['#a7f3d0','#059669'],dTot,`全年总收入对比 (元) · ${prevYr}年 vs ${yr}年`)}</div>`;
   html+=`<div class="tbl-scroll"><table><thead><tr><th>年度</th><th>总重量(kg)</th><th>总收入(元)</th><th>重量同比</th><th>收入同比</th></tr></thead><tbody>
     <tr><td>${prevYr}年</td><td class="num">${fmt(pw)}</td><td class="num">${fmt(pa)}</td><td class="num yoy-na">—</td><td class="num yoy-na">—</td></tr>
     <tr><td>${yr}年</td><td class="num">${fmt(cw)}</td><td class="num">${fmt(ca)}</td>${yoyCell(cw,pw)}${yoyCell(ca,pa)}</tr>
@@ -645,8 +683,9 @@ function renderAnnWh(yr,t){
     ['收入增减',d.pa?((d.ca-d.pa>0?'+':'')+fmt(d.ca-d.pa)+' 元'):'—'],
     ['收入同比',d.pa?((d.ca-d.pa)/d.pa*100).toFixed(1)+'%':'—']
   ]}));
-  let html=`<div class="legend"><span><i style="background:#94a3b8"></i>${prevYr}年重量(kg)</span><span><i style="background:var(--blue)"></i>${yr}年重量(kg)</span></div>`;
-  html+=`<div class="chart-box" style="margin-bottom:14px">${dualChart(WHS,data.map(d=>d.pw),data.map(d=>d.cw),details,'#94a3b8','#2563eb',prevYr+'年重量',yr+'年重量','kg','kg',true)}</div>`;
+  let html=`<div class="legend"><span><i style="background:#94a3b8"></i>${prevYr}年重量</span><span><i style="background:var(--blue)"></i>${yr}年重量</span><span><i style="background:#a7f3d0"></i>${prevYr}年收入</span><span><i style="background:var(--green)"></i>${yr}年收入</span></div>`;
+  html+=`<div class="chart-box" style="margin-bottom:12px">${pairChart(WHS,data.map(d=>d.pw),data.map(d=>d.cw),details,`各仓重量对比 (kg) · ${prevYr}年 vs ${yr}年`,'kg','#94a3b8','#2563eb',prevYr+'年重量',yr+'年重量')}</div>`;
+  html+=`<div class="chart-box" style="margin-bottom:14px">${pairChart(WHS,data.map(d=>d.pa),data.map(d=>d.ca),details,`各仓收入对比 (元) · ${prevYr}年 vs ${yr}年`,'元','#a7f3d0','#059669',prevYr+'年收入',yr+'年收入')}</div>`;
   html+=`<div class="tbl-scroll"><table><thead><tr>
     <th>仓库</th><th>${prevYr}年重(kg)</th><th>${yr}年重(kg)</th><th>重量增减</th><th>重量同比</th>
     <th>${prevYr}年收入(元)</th><th>${yr}年收入(元)</th><th>收入增减</th><th>收入同比</th>
@@ -700,8 +739,9 @@ function renderYoY(yr,t){
       ['收入同比%',da===null?'—':((d.ca-d.pa)/d.pa*100).toFixed(1)+'%']
     ]};
   });
-  html+=`<div class="legend"><span><i style="background:#94a3b8"></i>${prevYr}年重量(kg)</span><span><i style="background:var(--blue)"></i>${yr}年重量(kg)</span></div>`;
-  html+=`<div class="chart-box" style="margin-bottom:14px">${dualChart(labels,data.map(d=>d.pw),data.map(d=>d.cw),details,'#94a3b8','#2563eb',prevYr+'年重量',yr+'年重量','kg','kg',true)}</div>`;
+  html+=`<div class="legend"><span><i style="background:#94a3b8"></i>${prevYr}年重量</span><span><i style="background:var(--blue)"></i>${yr}年重量</span><span><i style="background:#a7f3d0"></i>${prevYr}年收入</span><span><i style="background:var(--green)"></i>${yr}年收入</span></div>`;
+  html+=`<div class="chart-box" style="margin-bottom:12px">${pairChart(labels,data.map(d=>d.pw),data.map(d=>d.cw),details,`各月重量对比 (kg) · ${prevYr}年 vs ${yr}年`,'kg','#94a3b8','#2563eb',prevYr+'年重量',yr+'年重量')}</div>`;
+  html+=`<div class="chart-box" style="margin-bottom:14px">${pairChart(labels,data.map(d=>d.pa),data.map(d=>d.ca),details,`各月收入对比 (元) · ${prevYr}年 vs ${yr}年`,'元','#a7f3d0','#059669',prevYr+'年收入',yr+'年收入')}</div>`;
   // 同比明细表
   html+=`<div class="tbl-scroll"><table><thead><tr>
     <th>月份</th><th>${prevYr}年重(kg)</th><th>${yr}年重(kg)</th><th>重量增减(kg)</th><th>重量同比</th>
